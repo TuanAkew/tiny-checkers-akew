@@ -2,8 +2,9 @@ import json,os,sys,urllib.request as u
 E=os.environ.get("MAKEFUN_ENV_URL") or sys.exit("no env")
 R=[i//4 for i in range(32)]
 F=[(i%4)*2+i//4%2 for i in range(32)]
-PM=tuple(5*R[i]+(6 if F[i] in(3,4) else 3 if F[i] in(2,5) else 0)+(4 if R[i]==0 else 0) for i in range(32))
-PK=tuple(9-int(abs(R[i]-3.5)+abs(F[i]-3.5)) for i in range(32))
+AV=[0,0,2,4,7,11,16,0]
+PM=tuple(AV[R[i]]+(3 if 1<R[i]<6 and 1<F[i]<6 else 0)-(F[i]%7==0)+(8 if R[i]==0 and F[i] in(2,6) else 4 if R[i]==0 and F[i]==4 else 0) for i in range(32))
+PK=tuple(3*(min(F[i],7-F[i])+min(R[i],7-R[i]))-6 for i in range(32))
 SQ=[chr(97+F[i])+str(R[i]+1) for i in range(32)]
 ST=[];JM=[]
 for s in range(32):
@@ -56,17 +57,20 @@ def S(p,k,f):
  while p:
   l=p&-p;p^=l;i=l.bit_length()-1
   j=31-i if f else i
-  g=k>>i&1
-  s+=130+PK[j] if g else 100+PM[j]
+  s+=PK[j] if k>>i&1 else PM[j]
  return s
+def MV(p,k):
+ return 100*p.bit_count()+30*(p&k).bit_count()
 def ev(a,b,k,blk):
- s=S(a,k,0)-S(b,k,1) if blk else S(a,k,1)-S(b,k,0)
- return s+s*(24-(a|b).bit_count())//32
+ x,y=(a,b) if blk else (b,a)
+ m=MV(x,k)-MV(y,k)
+ v=m+S(x,k,0)-S(y,k,1)+m*(24-(a|b).bit_count())//96
+ return v if blk else -v
 TT={}
 ND=[0]
 KI=[0]*128
 HI=[0]*1024
-LIM=24000
+LIM=20000
 class AB(Exception):pass
 def sr(a,b,k,blk,d,al,be,pl):
  ND[0]+=1
@@ -137,4 +141,3 @@ while True:
   if not blk:a,b=b,a
   mv=ch(a,b,k,blk)
   g=post("/move",{"game":g["game"],"move":''.join(SQ[i] for i in mv[0])})
- print(f"game {g['game']}: {g['outcome']} by {g['reason']}",file=sys.stderr)

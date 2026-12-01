@@ -60,10 +60,13 @@ def S(p,k,f):
   s+=130+PK[j] if g else 100+PM[j]
  return s
 def ev(a,b,k,blk):
- return S(a,k,0)-S(b,k,1) if blk else S(a,k,1)-S(b,k,0)
+ s=S(a,k,0)-S(b,k,1) if blk else S(a,k,1)-S(b,k,0)
+ return s+s*(24-(a|b).bit_count())//32
 TT={}
 ND=[0]
-LIM=15000
+KI=[0]*128
+HI=[0]*1024
+LIM=24000
 class AB(Exception):pass
 def sr(a,b,k,blk,d,al,be,pl):
  ND[0]+=1
@@ -80,22 +83,26 @@ def sr(a,b,k,blk,d,al,be,pl):
   v=ev(a,b,k,blk)
   TT[key]=(0,v,0,0)
   return v
+ q=pl*2 if pl<64 else 126
  t=e[3] if e else 0
- mv.sort(key=lambda m:(m!=t,-m[1].bit_count()))
+ mv.sort(key=lambda m:(0 if m==t else 1 if m[0][0]*32+m[0][-1] in(KI[q],KI[q+1]) else 2,-m[1].bit_count(),-HI[m[0][0]*32+m[0][-1]]))
  bs=-10**9;bm=0;ao=al;fl=2
  for m in mv:
   na,nb,nk,nbl=ap(a,b,k,blk,m[0],m[1])
   v=-sr(na,nb,nk,nbl,d-1,-be,-al,pl+1)
   if v>bs:bs=v;bm=m
   if v>al:al=v
-  if al>=be:fl=1;break
+  if al>=be:
+   if not m[1]:
+    i=m[0][0]*32+m[0][-1];KI[q+1]=KI[q];KI[q]=i;HI[i]+=d*d
+   fl=1;break
  if fl!=1:fl=0 if bs>ao else 2
  TT[key]=(d,bs,fl,bm)
  return bs
 def ch(a,b,k,blk):
  mv,cp=gen(a,b,k,blk)
  if len(mv)==1:return mv[0]
- mv.sort(key=lambda m:-m[1].bit_count())
+ mv.sort(key=lambda m:(-m[1].bit_count(),-HI[m[0][0]*32+m[0][-1]]))
  ND[0]=0;best=mv[0]
  try:
   for d in range(1,12):
@@ -131,4 +138,3 @@ while True:
   mv=ch(a,b,k,blk)
   g=post("/move",{"game":g["game"],"move":''.join(SQ[i] for i in mv[0])})
  print(f"game {g['game']}: {g['outcome']} by {g['reason']}",file=sys.stderr)
-print(f"done: {g.get('wins')} won, {g.get('draws')} drawn, {g.get('losses')} lost",file=sys.stderr)

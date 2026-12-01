@@ -127,6 +127,7 @@ while True:
  if g["status"]=="done":break
  while g["status"]=="your_move":
   a,b,k,blk=parse(g["position"])
+  if not blk:a,b=b,a
   mv=ch(a,b,k,blk)
   g=post("/move",{"game":g["game"],"move":''.join(SQ[i] for i in mv[0])})
  print(f"game {g['game']}: {g['outcome']} by {g['reason']}",file=sys.stderr)

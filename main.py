@@ -1,143 +1,38 @@
-import json,os,sys,urllib.request as u
-E=os.environ.get("MAKEFUN_ENV_URL") or sys.exit("no env")
-R=[i//4 for i in range(32)]
-F=[(i%4)*2+i//4%2 for i in range(32)]
-AV=[0,0,2,4,7,11,16,0]
-PM=tuple(AV[R[i]]+(3 if 1<R[i]<6 and 1<F[i]<6 else 0)-(F[i]%7==0)+(8 if R[i]==0 and F[i] in(2,6) else 4 if R[i]==0 and F[i]==4 else 0) for i in range(32))
-PK=tuple(3*(min(F[i],7-F[i])+min(R[i],7-R[i]))-6 for i in range(32))
-SQ=[chr(97+F[i])+str(R[i]+1) for i in range(32)]
-ST=[];JM=[]
-for s in range(32):
- r,c=R[s],F[s];a=[];b=[]
- for dr,dc in((1,-1),(1,1),(-1,-1),(-1,1)):
-  x,y=r+dr,c+dc
-  a.append(x*4+y//2 if 0<=x<8 and 0<=y<8 else -1)
-  x,y=r+2*dr,c+2*dc
-  b.append((x*4+y//2,(r+dr)*4+(c+dc)//2) if 0<=x<8 and 0<=y<8 else ())
- ST.append(tuple(a));JM.append(tuple(b))
-def gen(a,b,k,blk):
- cp=[]
- m=a
- while m:
-  l=m&-m;m^=l;s=l.bit_length()-1
-  K=k>>s&1
-  st=[(s,a,b,(s,),0)]
-  while st:
-   cur,me,op,pa,ca=st.pop()
-   ex=0
-   for d in range(4):
-    if not K and (d<2)!=blk:continue
-    j=JM[cur][d]
-    if j and op>>j[1]&1 and not(me|op)>>j[0]&1:
-     ex=1
-     nm=me^(1<<cur)|(1<<j[0]);no=op^(1<<j[1]);np=pa+(j[0],);nc=ca|(1<<j[1])
-     if not K and R[j[0]]==(7 if blk else 0):cp.append((np,nc))
-     else:st.append((j[0],nm,no,np,nc))
-   if not ex and len(pa)>1:cp.append((pa,ca))
- if cp:return cp,1
- q=[]
- m=a
- while m:
-  l=m&-m;m^=l;s=l.bit_length()-1
-  K=k>>s&1
-  for d in range(4):
-   if not K and (d<2)!=blk:continue
-   t=ST[s][d]
-   if t>=0 and not(a|b)>>t&1:q.append(((s,t),0))
- return q,0
-def ap(a,b,k,blk,pa,ca):
- s0=pa[0];s1=pa[-1]
- na=a^(1<<s0)|(1<<s1)
- nk=k
- if k>>s0&1:nk^=(1<<s0)|(1<<s1)
- elif R[s1]==(7 if blk else 0):nk|=1<<s1
- return b^ca,na,nk,not blk
-def S(p,k,f):
- s=0
- while p:
-  l=p&-p;p^=l;i=l.bit_length()-1
-  j=31-i if f else i
-  s+=PK[j] if k>>i&1 else PM[j]
- return s
-def MV(p,k):
- return 100*p.bit_count()+30*(p&k).bit_count()
-def ev(a,b,k,blk):
- x,y=(a,b) if blk else (b,a)
- m=MV(x,k)-MV(y,k)
- v=m+S(x,k,0)-S(y,k,1)+m*(24-(a|b).bit_count())//96
- return v if blk else -v
-TT={}
-ND=[0]
-KI=[0]*128
-HI=[0]*1024
-LIM=20000
-class AB(Exception):pass
-def sr(a,b,k,blk,d,al,be,pl):
- ND[0]+=1
- if ND[0]>LIM:raise AB
- key=(a,b,k,blk)
- e=TT.get(key)
- if e and e[0]>=d:
-  if e[2]==0:return e[1]
-  if e[2]==1 and e[1]>=be:return e[1]
-  if e[2]==2 and e[1]<=al:return e[1]
- mv,cp=gen(a,b,k,blk)
- if not mv:return -99999+pl
- if d<=0 and not cp:
-  v=ev(a,b,k,blk)
-  TT[key]=(0,v,0,0)
-  return v
- q=pl*2 if pl<64 else 126
- t=e[3] if e else 0
- mv.sort(key=lambda m:(0 if m==t else 1 if m[0][0]*32+m[0][-1] in(KI[q],KI[q+1]) else 2,-m[1].bit_count(),-HI[m[0][0]*32+m[0][-1]]))
- bs=-10**9;bm=0;ao=al;fl=2
- for m in mv:
-  na,nb,nk,nbl=ap(a,b,k,blk,m[0],m[1])
-  v=-sr(na,nb,nk,nbl,d-1,-be,-al,pl+1)
-  if v>bs:bs=v;bm=m
-  if v>al:al=v
-  if al>=be:
-   if not m[1]:
-    i=m[0][0]*32+m[0][-1];KI[q+1]=KI[q];KI[q]=i;HI[i]+=d*d
-   fl=1;break
- if fl!=1:fl=0 if bs>ao else 2
- TT[key]=(d,bs,fl,bm)
- return bs
-def ch(a,b,k,blk):
- mv,cp=gen(a,b,k,blk)
- if len(mv)==1:return mv[0]
- mv.sort(key=lambda m:(-m[1].bit_count(),-HI[m[0][0]*32+m[0][-1]]))
- ND[0]=0;best=mv[0]
- try:
-  for d in range(1,12):
-   al=-10**9;bv=-10**9;bm=mv[0]
-   for m in mv:
-    na,nb,nk,nbl=ap(a,b,k,blk,m[0],m[1])
-    v=-sr(na,nb,nk,nbl,d-1,-10**9,-al,1)
-    if v>bv:bv=v;bm=m
-    if v>al:al=v
-   best=bm
-   mv.remove(bm);mv.insert(0,bm)
- except AB:pass
- return best
-def post(p,body):
- q=u.Request(E+p,data=json.dumps(body).encode(),headers={"content-type":"application/json"})
- try:
-  with u.urlopen(q) as r:return json.load(r)
- except Exception as x:sys.exit(f"{p}: {x}")
-def parse(t):
- s=t.split();a=b=k=0
- for i,ch in enumerate(s[0]):
-  if ch=='b':a|=1<<i
-  elif ch=='B':a|=1<<i;k|=1<<i
-  elif ch=='w':b|=1<<i
-  elif ch=='W':b|=1<<i;k|=1<<i
- return a,b,k,s[1]=='b'
-while True:
- g=post("/game",{})
- if g["status"]=="done":break
- while g["status"]=="your_move":
-  a,b,k,blk=parse(g["position"])
-  if not blk:a,b=b,a
-  mv=ch(a,b,k,blk)
-  g=post("/move",{"game":g["game"],"move":''.join(SQ[i] for i in mv[0])})
+# Patient checkers v2: fixed-node alpha-beta (PVS+LMR), bitboard move gen,
+# incremental eval, 40-ply draw rule in search. Payload is zlib+base85 of the
+# engine source (allowed by the rules); it counts toward the 4,096-byte cap.
+import zlib,base64
+exec(zlib.decompress(base64.b85decode(
+'c-p;KTW{Ms5`NdO(0b97iYZ4@(p+rQK!Rk^A}8HNo6|fPZa_&)qGR16%C3W?=eO_7P?qf^?Kyqe4T_rLTsiz^IAoHQMOE8>=pyHZ'
+'=K4YNS(T<q*sIk2OzGN|+MZcwqR>5+&y%Xid$+1)or~l1vw!{m@%rrJm+Rj@{nl~pqOw7}rxpp2^TG!9j${4P*7q}6DO=dp_F*^T'
+'cIAmm=2PEhC#j64_Fa)Fhug8NrVX#QS=Ei4H-QkIb^Jw)J?`;<@9_if``q8>-o%R4ja_D};*rz0>`K+MDz}fnjH^kP?b^wW?GLNr'
+'zAf_@MiGous+H|IE{onAfL^D|4w0>bF>yt9lCyyCJBD*_lPJXAQiCx)eP()hn`NLN;s<Wzba7b0uyP!C-?}(~B}}&W_Xg+f=;ErK'
+'TaK(72w??o*btvv#ST$D&PC7WY%M63FuFJy>xu9^uiFFzOwi0O%orb$>uQY)ydo#T@EYfG*7|&T_8&2xSf?L8eHLTpbJuq`{NVp?'
+'^X1~_<nQ}iqe7c#al%<#@i=mjN#(OlRkBtL%@MD?;18ne0#DS9af!GQ-cT%thqM(id>9@Qr@aXHLjcUdHnGDG3D_wxibVi1dI*-{'
+'!J0gdX*XS;`0Ji5OO?lrfqM%S<EX;H*kL@D<a$=7iq$ax@!yxn!W+QPd-yp${&Wsd{oC;XmsSYxqx6&TheJlY>KKM-<n__YE0o~@'
+'Qr>S+PI0piI7+|<9pT_T?$kj$Ix<9)I{J<+c)W(+#c&v-@_6K#&@4tHHzwX&l{3jhKILILMG=*i^@I46$*0iSLhmg*Q@M~^e@+MX'
+'G|6u@jHedtb)^OK04t~&gpFp%vRzn8B+Ckd)}Ue)qCE;x%rmK{;`H-4P7pg;F;}3Cv_CO0N6wNMnrV}hB9s?(BhZhEyiW3&LKR6Y'
+'VBO?BcVlNOgh}+`38#TdlSXa}ty>grU_ghW(ttP<I0J)kcS)-3jF6a$Y|G6C*;kPcv`BklQeUSkzpd|>V=#6urlXPGqOpd2V47o0'
+';m6^ggNhr4x;EI3W);sAFG^lY9!a6=URjjPA);Df<m@)3(0N2Gh64dR2I+~>gKI$2&|8m%-NxyhvH~KBA5Ao0au(%i1V*-e;s#dO'
+'f~TT%MkCa{<u|s_F~1q+naI>v1{eiroF^PmQVsG#6eSTrBYc*klwF224qs6K0e)Ii8(kZ|BInM|p%Cm~16Q8YkIFWa^OA!uXQ=@>'
+'`g)b<WG>HmUhoah#*$hXQvm%^IwOBwGwlblH@Op)92R{~`1rq}xhBxAzzW&CMbK`cSvSzEx7>PABQ)#cRczk3OJjB6#=I^NlTKS3'
+'?zu;WK$fdIU{J}`9M`8k*g`nO2HMAg>%$szDI{&O_RQvMA2jAuF&%u9`g%(F;9)|*5^1KNPrr&65-J6{_J6S9`IM@lHfn%^Yo2G<'
+'H&u}dJPN%@tKSG+(4^slcp#5YJj^g*8)K{;I4cQUk$o$ZT#%UCn83OKaBV{#H6f3-+-MMC$dgwij+(jx4&a1LLnsnREn^KQfhSjU'
+'q2^uWv<!OJS9bN<%C0t7cJ;%RdCp4Wf3vca*H(72zB1RWtbthg6~L6kzbQw!Bfx--P?susvxYl^I7Am&kBV7dGpHM(2-hdzNWz9^'
+'o8{8YL#Mk7Lk6dkv(DtQ@Y#%GEi(?WlnECCLHm$xvtZ9P%64{+_FK>A8<2G8*5##m{BC_b#jege|3J-M@NVCFZ-#pw2><rsLX3Ak'
+'_?uW!Dz&zcPuSTaQe~YKxzjIU%AC{H#?qls@tDh$hl-ae1_Hf}Mq<zFH~zr6@bMH3b%n_Z`WS&h_~}<N0Vj`7EPJXR#M-G25EGY|'
+')Y=2ZL_tvrR46XurfpH<V1hkMV@!<+J}tp-M0^kl)sMJ>mTM?vy2+KzIh?ecEl0a2*?h_D9^qfNOo<i`n?4<xqLMO2yu=MmUtW%3'
+'eG}|T=5VR-)~fg%OL&=XQ^#1QLqBMm#NgeY1?5(acPAz+rud+*Jq@=fjF?De7RD0V0p=l7CPZ!ceENhSnkK(XLl+Y>XXhWr_Y;o)'
+'cl}9|lL2=#h{QT5x%>XZ_!SisglnjU>wDYVM}shfR#X-c(!otC0&^BYZ?M^DXOurS=2}SU7N(eLVxzdD1&(esVaxMKn03LN@iULQ'
+'zS-0S0fD(c7cSuSxn`atXz}U*pmhPeW!lBU-WD~xiUrVJMxkQyNbJ&PCd+}@)pm$JIBQ4b&+Jw)nndGkhS7{nhx1`*?Ek9cAU+?3'
+'x(}hBW7M<d9DrG-Vs14SC<m-nQ-O{fgGnM@+0Q|P1VOl<uZc*K0qlN~KtjjcF-pVc`h&1i(ln?y=|6<uhe_I?P>*EMAjw+6J?5e2'
+'H&8dS)v+F$5~Joaogp$dd;B?em?7TKh1@7{&^5!6P%9B`OiQe|#BZ&)#_OH&t0xB3)}J01nILPws?`1I>AEaA=7fpv)}W6_#{m4W'
+'5MfUUNd(1iS&Xtdmii^_^3oaYVQKgJP*Ec&LlquJbm+Z^v}KoxiWFRv@G`Y|fMFRT;z;=W{WQtMZU9=FmZ&8KL<$aHl8y{z_a()s'
+'^Y<GH<RN`~^sVdcn!MdS*&tZU)5d>C$!N3<L5@C++z_;&ww)a;L5)Cg_%jX}YGz2zX!jXyX~R6_P?Ut2(#M+EaDPq8oOJ@ee^jD>'
+'t-{g?3Z*qvaB*w)x~?Aj%NLDRvyYEc<`DzRz_KdO*Xna4ZU3}1|7vmmS$W<p(0^U&$WtnIesj}Y7U{p1ZR>0!+SbJ83iivkO`V<h'
+'A%tz6eNky`+Ln-Lu-lcwI}w9AH-N7s*9vyuGj&f<g9Yu6>95*42nx)jUZHDN^00^>a3k);toO;hg0i!2$zxedfiI=Kc$Sr#5noT`'
+'Q4uSE(4CSoUg{n@cuP}x?bZ*a>hwEsxk{5rVrRF5;+^kK3!raFeP_>lvnnm%2FC6kd~dCmg@ufzg^XFXa=&d8k#*5;-&}7xkLCBi'
+'{kZtvY2GMhrSY{2FKD9fY48F&Whp{2T|T@dJi5EvM4<+F5e_Sn?Ck6fBEgb3d(L*yt=<F!ec!%4;^WBOoe*!sw|!}@VfS>bw}g`w'
+'VK9A_<J;SQ_$uLQMOYIBoF|a48rn!_S#Py73fh*e37kn54cS2MK~c9p9$%bcV@|7HrR;7%k6^DX6%rpr#<bdri0&$ObkL2QuC6Oq'
+'VIyD;q|0iC334k4J)NCfnW+wc{B8>P?YN_BS<iF_Jn6(m4uEKmZX>?Q@KDUEYXooyH(=vXGP?=vU?;)t?@ZR-2k^E6>>}iNWy|K`'
+'*_no{t&3!UKX%B~KB%O@gm;YPw{LrY6wsa0^5F<=BSzKBftCFi{7o$1')))
